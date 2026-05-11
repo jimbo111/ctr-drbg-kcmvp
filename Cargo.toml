@@ -1,0 +1,19 @@
+[package]
+name = "ctr-drbg-kcmvp"
+version = "0.1.0"
+edition = "2021"
+description = "CTR_DRBG (SP 800-90A) generic over AES / LEA / ARIA / SEED / HIGHT — KCAVP-validated"
+license = "MIT"
+repository = "https://github.com/jimbo111/ctr-drbg-kcmvp"
+readme = "README.md"
+keywords = ["drbg", "ctr-drbg", "rng", "kcmvp", "kcavp"]
+categories = ["cryptography", "no-std"]
+
+[lib]
+name = "ctr_drbg_kcmvp"
+path = "src/lib.rs"
+
+[dependencies]
+zeroize = { version = "1.8", features = ["derive"] }
+getrandom = "0.2"
+kor-block-ciphers = { git = "https://github.com/jimbo111/kor-block-ciphers" }
