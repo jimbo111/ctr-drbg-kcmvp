@@ -1,5 +1,6 @@
 mod golden;
 mod kcavp_kat;
+mod review;
 
 use super::trait_def::*;
 

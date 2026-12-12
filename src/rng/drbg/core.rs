@@ -38,7 +38,9 @@ impl Zeroize for DrbgState {
     fn zeroize(&mut self) {
         self.key.zeroize();
         self.v.zeroize();
-        // reseed_counter 는 비밀이 아님 — zeroize 생략.
+        // reseed_counter == 0 marks the state as uninstantiated, so a wiped
+        // state can never be used to generate from the all-zero Key/V.
+        self.reseed_counter = 0;
     }
 }
 
@@ -240,6 +242,10 @@ impl<B: DrbgBlockCipher> Drbg<B> {
     ///
     /// 현재 운영/legacy 경로는 항상 `addl=&[]` — KCAVP no-DF 경로 도입 시 확장.
     pub fn generate(&mut self, out_buffer: &mut [u8], addl: &[u8]) -> Result<(), &'static str> {
+        // reseed_counter == 0: never seeded (Key = V = 0). Refuse to produce output.
+        if self.state.reseed_counter == 0 {
+            return Err("DRBG_NOT_INSTANTIATED");
+        }
         if self.state.reseed_counter > Self::MAX_RESEED_LIMIT {
             return Err("RESEED_REQUIRED");
         }

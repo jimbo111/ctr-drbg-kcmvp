@@ -18,11 +18,19 @@ fn to_hex(b: &[u8]) -> String {
     s
 }
 
+// generate() refuses an uninstantiated state, so tests that only exercise
+// generate() seed the instance first.
+fn seeded() -> T {
+    let mut d = T::new_zeroed();
+    d.instantiate_with_entropy(&[0x5A; 32], &[0xA5; 16], b"", true).unwrap();
+    d
+}
+
 // --- Phase 1: 실 generate / 내부 갱신 ---
 
 #[test]
 fn generate_handles_sub_block_buffer() {
-    let mut drbg = T::new_zeroed();
+    let mut drbg = seeded();
     // CRNGT가 첫 호출에서 통과하도록 previous_block 프라이밍
     drbg.previous_block.copy_from_slice(&[0xff; 16]);
     let mut buf = [0u8; 12];
@@ -31,7 +39,7 @@ fn generate_handles_sub_block_buffer() {
 
 #[test]
 fn generate_handles_exact_block_buffer() {
-    let mut drbg = T::new_zeroed();
+    let mut drbg = seeded();
     drbg.previous_block.copy_from_slice(&[0xff; 16]);
     let mut buf = [0u8; 16];
     drbg.generate(&mut buf, &[]).expect("16바이트 정확 블록 버퍼 성공");
@@ -39,7 +47,7 @@ fn generate_handles_exact_block_buffer() {
 
 #[test]
 fn drbg_generate_produces_distinct_blocks() {
-    let mut drbg = T::new_zeroed();
+    let mut drbg = seeded();
     let mut buf = [0u8; 32];
     drbg.generate(&mut buf, &[]).expect("실 AES generate 성공");
     let block1 = &buf[..16];
@@ -49,7 +57,7 @@ fn drbg_generate_produces_distinct_blocks() {
 
 #[test]
 fn drbg_generate_updates_internal_state() {
-    let mut drbg = T::new_zeroed();
+    let mut drbg = seeded();
     let key_before: Vec<u8> = drbg.state.key.to_vec();
     let v_before: Vec<u8> = drbg.state.v.to_vec();
     let counter_before = drbg.state.reseed_counter;
@@ -93,7 +101,7 @@ fn reseed_twice_yields_different_states() {
 
 #[test]
 fn reseed_after_generate_resets_counter() {
-    let mut drbg = T::new_zeroed();
+    let mut drbg = seeded();
     drbg.generate(&mut [0u8; 16], &[]).unwrap();
     assert!(drbg.state.reseed_counter >= 1);
     drbg.reseed().unwrap();
@@ -102,7 +110,7 @@ fn reseed_after_generate_resets_counter() {
 
 #[test]
 fn drbg_consecutive_generates_produce_different_output() {
-    let mut drbg = T::new_zeroed();
+    let mut drbg = seeded();
     let mut buf1 = [0u8; 16];
     drbg.generate(&mut buf1, &[]).expect("first generate");
     let mut buf2 = [0u8; 16];
