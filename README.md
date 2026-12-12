@@ -18,7 +18,7 @@ It is meant for developers working toward Korea's KCMVP scheme.
 >
 > **KCAVP.** Passed KCAVP, the algorithm-validation toolkit of Korea's KCMVP scheme. This module
 > clears the CTR_DRBG portion of the KCAVP test suite distributed by Korea's National Security
-> Research Institute (NSR): 44 DRBGVS categories (5 backends × 4 operating modes). The certificate
+> Research Institute (NSR) — 44 DRBGVS categories (5 backends × 4 operating modes). The certificate
 > image will be added at `docs/kcavp-certificate.png`. KCAVP tests the algorithm implementation; it
 > is not a KCMVP module certificate. The KCAVP vectors and the runner used for that test are not in
 > this repository.
@@ -29,7 +29,7 @@ It is meant for developers working toward Korea's KCMVP scheme.
 |---|---|---|
 | CTR_DRBG, derivation function on, prediction resistance off | SP 800-90A §10.2.1 | Yes: `reseed()`, `generate()` |
 | CTR_DRBG, derivation function off | SP 800-90A §10.2.1 | No (crate-private deterministic entry points) |
-| CTR_DRBG with prediction resistance | SP 800-90A §10.2.1.5.2 | No (crate-private) |
+| CTR_DRBG with prediction resistance | SP 800-90A §9.3.1, §10.2.1.5.2 | No (crate-private) |
 | `Block_Cipher_df` and BCC | SP 800-90A §10.3.2, §10.3.3 | `rng::drbg::df::block_cipher_df` |
 | Repetition Count Test and Adaptive Proportion Test | SP 800-90B §4.4 | `entropy::HealthTests`; also run inside `reseed()` |
 | Continuous output test (CRNGT) | Each output block compared with the previous one | Inside `generate()` |
