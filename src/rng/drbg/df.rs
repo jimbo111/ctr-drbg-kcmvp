@@ -144,6 +144,5 @@ mod tests {
         block_cipher_df::<AesKey256>(b"some entropy material", &mut out);
     }
 
-    // TODO Task 8: LEA-128 backend 구현 후 df_lea128_smoke 추가.
     // TODO HIGHT(BLOCKLEN=8) seedlen=24 케이스 검증 — Task 11 등에서 추가.
 }
