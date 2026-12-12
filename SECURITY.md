@@ -3,7 +3,7 @@
 ## Status
 
 This is unaudited code. It has not had an independent third-party security review. See the
-"Security status" section of the [README](README.md) for the known limitations.
+"Security" section of the [README](README.md) for the known limitations.
 
 ## Supported versions
 
