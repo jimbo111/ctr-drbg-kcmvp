@@ -96,6 +96,11 @@ impl<B: DrbgBlockCipher> Drbg<B> {
         use_df: bool,
     ) -> Result<(), &'static str> {
         let seedlen = B::KEYLEN + B::BLOCKLEN;
+        // Validate before touching the state: a rejected call must not leave
+        // a live instance at Key = V = 0.
+        if !use_df && entropy_input.len() != seedlen {
+            return Err("NO_DF_ENTROPY_LEN_MISMATCH");
+        }
         self.state.use_df = use_df;
         // Key, V를 0으로 리셋 (CTR_DRBG_Instantiate 사양)
         self.state.key.zeroize();
@@ -112,10 +117,7 @@ impl<B: DrbgBlockCipher> Drbg<B> {
             block_cipher_df::<B>(&seed_material, &mut seed);
             seed_material.zeroize();
         } else {
-            // §10.2.1.3.1 — entropy_input 길이는 정확히 seedlen, perso는 ≤ seedlen 이며 zero-pad XOR
-            if entropy_input.len() != seedlen {
-                return Err("NO_DF_ENTROPY_LEN_MISMATCH");
-            }
+            // §10.2.1.3.1 — entropy_input 길이는 정확히 seedlen (위에서 검증), perso는 ≤ seedlen 이며 zero-pad XOR
             seed.copy_from_slice(entropy_input);
             for i in 0..personalization.len().min(seedlen) {
                 seed[i] ^= personalization[i];
