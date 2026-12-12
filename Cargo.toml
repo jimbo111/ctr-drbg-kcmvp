@@ -7,7 +7,7 @@ license = "MIT"
 repository = "https://github.com/jimbo111/ctr-drbg-kcmvp"
 readme = "README.md"
 keywords = ["drbg", "ctr-drbg", "rng", "kcmvp", "kcavp"]
-categories = ["cryptography", "no-std"]
+categories = ["cryptography"]
 
 [lib]
 name = "ctr_drbg_kcmvp"
