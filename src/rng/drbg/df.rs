@@ -32,7 +32,7 @@ pub fn block_cipher_df<B: DrbgBlockCipher>(input: &[u8], out: &mut [u8]) {
     let keylen = B::KEYLEN;
     let blocklen = B::BLOCKLEN;
     let seedlen = keylen + blocklen;
-    debug_assert_eq!(out.len(), seedlen, "out 길이는 seedlen(=KEYLEN+BLOCKLEN)이어야 함");
+    assert_eq!(out.len(), seedlen, "out 길이는 seedlen(=KEYLEN+BLOCKLEN)이어야 함");
 
     // 1. S = BE32(L) || BE32(N) || input || 0x80 || zero-pad (blocklen 배수)
     let l = input.len() as u32;
@@ -133,6 +133,15 @@ mod tests {
         block_cipher_df::<AesKey256>(b"some entropy material", &mut out);
         assert_eq!(hex_encode(&out), LEGACY_AES256_HEX,
             "generic df<AesKey256> 가 legacy entropy::block_cipher_df 와 일치해야 함");
+    }
+
+    /// A wrong-size output buffer must be rejected in release builds too
+    /// (previously a `debug_assert`: a long buffer kept an unwritten tail).
+    #[test]
+    #[should_panic(expected = "seedlen")]
+    fn df_rejects_wrong_output_length() {
+        let mut out = [0u8; 49];
+        block_cipher_df::<AesKey256>(b"some entropy material", &mut out);
     }
 
     // TODO Task 8: LEA-128 backend 구현 후 df_lea128_smoke 추가.
