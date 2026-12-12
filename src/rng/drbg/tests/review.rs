@@ -139,3 +139,28 @@ fn df_mode_rejects_entropy_below_security_strength() {
     assert_eq!(d.peek_key_for_test(), key);
     d.reseed_with_entropy(&[0x33; 32], &[]).unwrap();
 }
+
+#[test]
+fn increment_counter_matches_integer_add_for_all_carry_lengths() {
+    use crate::rng::drbg::core::increment_counter;
+    // 16-byte V against u128, with the carry stopping at every byte position.
+    for ff_bytes in 0..=16usize {
+        let mut v = [0x5Au8; 16];
+        for b in v.iter_mut().rev().take(ff_bytes) {
+            *b = 0xFF;
+        }
+        let expect = u128::from_be_bytes(v).wrapping_add(1).to_be_bytes();
+        increment_counter(&mut v);
+        assert_eq!(v, expect, "{ff_bytes} trailing 0xFF bytes");
+    }
+    // 8-byte V (HIGHT) against u64.
+    for ff_bytes in 0..=8usize {
+        let mut v = [0xA5u8; 8];
+        for b in v.iter_mut().rev().take(ff_bytes) {
+            *b = 0xFF;
+        }
+        let expect = u64::from_be_bytes(v).wrapping_add(1).to_be_bytes();
+        increment_counter(&mut v);
+        assert_eq!(v, expect);
+    }
+}

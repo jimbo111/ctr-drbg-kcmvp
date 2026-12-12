@@ -14,11 +14,13 @@ use crate::rng::entropy::{fetch_hw_rdrand, HealthTests};
 /// 128-bit big-endian counter 증가 (mod 2^(8*BLOCKLEN)). SP 800-90A §10.2.1.
 #[inline]
 pub(crate) fn increment_counter(v: &mut [u8]) {
+    // V is secret: always walk the full counter so the iteration count does
+    // not depend on how far the carry propagates.
+    let mut carry: u16 = 1;
     for b in v.iter_mut().rev() {
-        *b = b.wrapping_add(1);
-        if *b != 0 {
-            return;
-        }
+        let sum = *b as u16 + carry;
+        *b = sum as u8;
+        carry = sum >> 8;
     }
 }
 
