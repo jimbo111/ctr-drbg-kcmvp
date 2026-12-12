@@ -5,7 +5,7 @@
 //!
 //! 상태 버퍼는 `Box<[u8]>` (런타임 크기) — `feature(generic_const_exprs)` 회피.
 
-use zeroize::{Zeroize, ZeroizeOnDrop};
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use crate::rng::drbg::df::block_cipher_df;
 use crate::rng::drbg::trait_def::DrbgBlockCipher;
@@ -215,58 +215,50 @@ impl<B: DrbgBlockCipher> Drbg<B> {
     pub fn reseed(&mut self) -> Result<(), &'static str> {
         let seedlen = B::KEYLEN + B::BLOCKLEN;
 
+        // Seed buffers are `Zeroizing`, so every return path (health-test
+        // failure, getrandom error, success) wipes them.
+
         // 1. 커널 엔트로피
-        let mut kernel_entropy = [0u8; 32];
-        getrandom::getrandom(&mut kernel_entropy).map_err(|_| "KERNEL_ENTROPY_FAILED")?;
+        let mut kernel_entropy = Zeroizing::new([0u8; 32]);
+        getrandom::getrandom(&mut kernel_entropy[..]).map_err(|_| "KERNEL_ENTROPY_FAILED")?;
 
         // 2. 하드웨어 엔트로피 (있으면 혼합)
-        let hw_entropy = fetch_hw_rdrand();
+        let hw_entropy: Option<Zeroizing<[u8; 32]>> = fetch_hw_rdrand().map(Zeroizing::new);
 
         // 3. SP 800-90B 건전성 시험
         for &b in kernel_entropy.iter() {
             if self.health.add_sample(b).is_err() {
-                kernel_entropy.zeroize();
                 return Err("ENTROPY_HEALTH_TEST_FAILED");
             }
         }
         if let Some(hw) = hw_entropy.as_ref() {
             for &b in hw.iter() {
                 if self.health.add_sample(b).is_err() {
-                    kernel_entropy.zeroize();
                     return Err("ENTROPY_HEALTH_TEST_FAILED");
                 }
             }
         }
 
         // 4. 논스
-        let mut nonce = [0u8; 16];
-        getrandom::getrandom(&mut nonce).map_err(|_| "NONCE_ENTROPY_FAILED")?;
+        let mut nonce = Zeroizing::new([0u8; 16]);
+        getrandom::getrandom(&mut nonce[..]).map_err(|_| "NONCE_ENTROPY_FAILED")?;
 
         // 5. seed_material 연결 → BCDF
-        let mut seed_material: Vec<u8> =
-            Vec::with_capacity(kernel_entropy.len() + 32 + nonce.len());
-        seed_material.extend_from_slice(&kernel_entropy);
+        let mut seed_material: Zeroizing<Vec<u8>> =
+            Zeroizing::new(Vec::with_capacity(kernel_entropy.len() + 32 + nonce.len()));
+        seed_material.extend_from_slice(&kernel_entropy[..]);
         if let Some(hw) = hw_entropy.as_ref() {
-            seed_material.extend_from_slice(hw);
+            seed_material.extend_from_slice(&hw[..]);
         }
-        seed_material.extend_from_slice(&nonce);
+        seed_material.extend_from_slice(&nonce[..]);
 
-        let mut mixed_seed = vec![0u8; seedlen];
+        let mut mixed_seed = Zeroizing::new(vec![0u8; seedlen]);
         block_cipher_df::<B>(&seed_material, &mut mixed_seed);
 
         // 6. 내부 상태 갱신
         self.ctr_drbg_update(&mixed_seed);
         // 7. 재시딩 카운터 초기화
         self.state.reseed_counter = 1;
-
-        // 민감 중간값 제로화
-        kernel_entropy.zeroize();
-        nonce.zeroize();
-        seed_material.zeroize();
-        mixed_seed.zeroize();
-        if let Some(mut hw) = hw_entropy {
-            hw.zeroize();
-        }
 
         Ok(())
     }
