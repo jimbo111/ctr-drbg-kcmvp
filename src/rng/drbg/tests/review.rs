@@ -37,3 +37,21 @@ fn rejected_instantiate_leaves_state_untouched() {
     assert!(d.state.use_df, "rejected call must not flip the DF mode");
     assert_eq!(d.peek_reseed_counter_for_test(), 1);
 }
+
+#[test]
+fn drbg_wipes_cached_output_block() {
+    use zeroize::Zeroize;
+    fn assert_zeroize_on_drop<X: zeroize::ZeroizeOnDrop>() {}
+    assert_zeroize_on_drop::<T>();
+
+    let mut d = seeded();
+    let mut out = [0u8; 32];
+    d.generate(&mut out, &[]).unwrap();
+    // The CRNGT cache holds the last output block (half of a 32-byte key).
+    assert_eq!(&d.previous_block[..], &out[16..]);
+
+    d.zeroize(); // same routine Drop runs
+    assert!(d.previous_block.iter().all(|&b| b == 0));
+    assert!(d.peek_key_for_test().iter().all(|&b| b == 0));
+    assert_eq!(d.generate(&mut out, &[]), Err("DRBG_NOT_INSTANTIATED"));
+}

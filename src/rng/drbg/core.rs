@@ -63,6 +63,23 @@ pub struct Drbg<B: DrbgBlockCipher> {
     _phantom: core::marker::PhantomData<B>,
 }
 
+/// Wipes Key/V and the cached output block. The instance is left
+/// uninstantiated (`generate` fails until it is seeded again).
+impl<B: DrbgBlockCipher> Zeroize for Drbg<B> {
+    fn zeroize(&mut self) {
+        self.state.zeroize();
+        self.previous_block.zeroize();
+    }
+}
+
+impl<B: DrbgBlockCipher> Drop for Drbg<B> {
+    fn drop(&mut self) {
+        self.zeroize();
+    }
+}
+
+impl<B: DrbgBlockCipher> ZeroizeOnDrop for Drbg<B> {}
+
 impl<B: DrbgBlockCipher> Drbg<B> {
     pub(crate) const MAX_RESEED_LIMIT: u64 = 1_000_000;
 
