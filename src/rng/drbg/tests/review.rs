@@ -90,3 +90,27 @@ fn generate_enforces_max_bytes_per_request() {
     assert_eq!(h.generate(&mut buf, &[]), Err("GENERATE_REQUEST_TOO_LONG"));
     h.generate(&mut buf[..1024], &[]).unwrap();
 }
+
+#[test]
+fn no_df_rejects_inputs_longer_than_seedlen() {
+    // AES-256 seedlen = 48. Without a DF, longer inputs cannot be absorbed
+    // and must be rejected rather than silently truncated.
+    let mut d = T::new_zeroed();
+    assert_eq!(
+        d.instantiate_with_entropy(&[0xAB; 48], &[], &[0x01; 49], false),
+        Err("NO_DF_PERSONALIZATION_TOO_LONG")
+    );
+    assert_eq!(d.peek_reseed_counter_for_test(), 0);
+
+    d.instantiate_with_entropy(&[0xAB; 48], &[], &[0x01; 48], false).unwrap();
+    let key = d.peek_key_for_test();
+    let mut out = [0u8; 16];
+    assert_eq!(d.generate(&mut out, &[0x02; 49]), Err("NO_DF_ADDITIONAL_INPUT_TOO_LONG"));
+    assert_eq!(
+        d.reseed_with_entropy(&[0xCD; 48], &[0x03; 49]),
+        Err("NO_DF_ADDITIONAL_INPUT_TOO_LONG")
+    );
+    assert_eq!(d.peek_key_for_test(), key, "rejected calls must not change state");
+    d.generate(&mut out, &[0x02; 48]).unwrap();
+    d.reseed_with_entropy(&[0xCD; 48], &[0x03; 48]).unwrap();
+}

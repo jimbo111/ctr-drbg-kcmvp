@@ -123,6 +123,9 @@ impl<B: DrbgBlockCipher> Drbg<B> {
         if !use_df && entropy_input.len() != seedlen {
             return Err("NO_DF_ENTROPY_LEN_MISMATCH");
         }
+        if !use_df && personalization.len() > seedlen {
+            return Err("NO_DF_PERSONALIZATION_TOO_LONG");
+        }
         self.state.use_df = use_df;
         // Key, V를 0으로 리셋 (CTR_DRBG_Instantiate 사양)
         self.state.key.zeroize();
@@ -141,7 +144,7 @@ impl<B: DrbgBlockCipher> Drbg<B> {
         } else {
             // §10.2.1.3.1 — entropy_input 길이는 정확히 seedlen (위에서 검증), perso는 ≤ seedlen 이며 zero-pad XOR
             seed.copy_from_slice(entropy_input);
-            for i in 0..personalization.len().min(seedlen) {
+            for i in 0..personalization.len() {
                 seed[i] ^= personalization[i];
             }
             // nonce 는 no-DF 모드에서 사용하지 않음 (KCAVP `.req` 도 NonceLen=0)
@@ -177,8 +180,11 @@ impl<B: DrbgBlockCipher> Drbg<B> {
             if entropy_input.len() != seedlen {
                 return Err("NO_DF_ENTROPY_LEN_MISMATCH");
             }
+            if addl.len() > seedlen {
+                return Err("NO_DF_ADDITIONAL_INPUT_TOO_LONG");
+            }
             seed.copy_from_slice(entropy_input);
-            for i in 0..addl.len().min(seedlen) {
+            for i in 0..addl.len() {
                 seed[i] ^= addl[i];
             }
         }
@@ -279,6 +285,9 @@ impl<B: DrbgBlockCipher> Drbg<B> {
 
         let seedlen = B::KEYLEN + B::BLOCKLEN;
         let blocklen = B::BLOCKLEN;
+        if !self.state.use_df && addl.len() > seedlen {
+            return Err("NO_DF_ADDITIONAL_INPUT_TOO_LONG");
+        }
 
         // step 2: addl 처리 — 비어있으면 zero seed로 간주 (Update 생략 동등).
         let mut processed_addl = vec![0u8; seedlen];
@@ -286,9 +295,8 @@ impl<B: DrbgBlockCipher> Drbg<B> {
             if self.state.use_df {
                 block_cipher_df::<B>(addl, &mut processed_addl);
             } else {
-                // no-DF: addl을 zero-pad 또는 절단하여 seedlen 으로 정렬
-                let n = addl.len().min(seedlen);
-                processed_addl[..n].copy_from_slice(&addl[..n]);
+                // no-DF: addl (≤ seedlen, 위에서 검증) 을 zero-pad 하여 seedlen 으로 정렬
+                processed_addl[..addl.len()].copy_from_slice(addl);
             }
             self.ctr_drbg_update(&processed_addl);
         }
