@@ -55,3 +55,19 @@ fn drbg_wipes_cached_output_block() {
     assert!(d.peek_key_for_test().iter().all(|&b| b == 0));
     assert_eq!(d.generate(&mut out, &[]), Err("DRBG_NOT_INSTANTIATED"));
 }
+
+#[test]
+fn crngt_failure_wipes_output_and_takes_drbg_out_of_service() {
+    let mut a = seeded();
+    let mut first = [0u8; 16];
+    a.generate(&mut first, &[]).unwrap();
+
+    // Same seed, CRNGT cache primed with the block it is about to produce.
+    let mut b = seeded();
+    b.previous_block.copy_from_slice(&first);
+    let mut out = [0xAAu8; 32];
+    assert_eq!(b.generate(&mut out, &[]), Err("CRITICAL_RNG_FAILURE_CRNGT"));
+    assert_eq!(out, [0u8; 32], "a failed request must not leave data in the buffer");
+    assert!(b.peek_key_for_test().iter().all(|&x| x == 0));
+    assert_eq!(b.generate(&mut out, &[]), Err("DRBG_NOT_INSTANTIATED"));
+}

@@ -294,7 +294,12 @@ impl<B: DrbgBlockCipher> Drbg<B> {
 
             // CRNGT: 직전 블록과 동일하면 하드웨어 결함으로 간주
             if new_block[..] == self.previous_block[..] {
+                // Fail closed: hand back no output from this request and
+                // leave the instance uninstantiated until it is reseeded.
                 new_block.zeroize();
+                processed_addl.zeroize();
+                out_buffer.zeroize();
+                self.zeroize();
                 return Err("CRITICAL_RNG_FAILURE_CRNGT");
             }
 
