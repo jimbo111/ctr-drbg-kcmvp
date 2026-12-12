@@ -71,3 +71,22 @@ fn crngt_failure_wipes_output_and_takes_drbg_out_of_service() {
     assert!(b.peek_key_for_test().iter().all(|&x| x == 0));
     assert_eq!(b.generate(&mut out, &[]), Err("DRBG_NOT_INSTANTIATED"));
 }
+
+#[test]
+fn generate_enforces_max_bytes_per_request() {
+    use crate::core::hight::HightKey128;
+
+    // 128-bit block: 2^19 bits = 65536 bytes (SP 800-90A Table 3).
+    let mut d = seeded();
+    let mut buf = vec![0u8; 65537];
+    assert_eq!(d.generate(&mut buf, &[]), Err("GENERATE_REQUEST_TOO_LONG"));
+    assert_eq!(d.peek_reseed_counter_for_test(), 1, "rejected request must not advance state");
+    d.generate(&mut buf[..65536], &[]).unwrap();
+
+    // 64-bit block: 2^13 bits = 1024 bytes.
+    let mut h: Drbg<HightKey128> = Drbg::new_zeroed();
+    h.instantiate_with_entropy(&[0x11; 24], &[0x22; 8], b"", true).unwrap();
+    let mut buf = vec![0u8; 1025];
+    assert_eq!(h.generate(&mut buf, &[]), Err("GENERATE_REQUEST_TOO_LONG"));
+    h.generate(&mut buf[..1024], &[]).unwrap();
+}

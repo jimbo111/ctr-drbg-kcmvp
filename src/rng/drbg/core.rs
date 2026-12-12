@@ -83,6 +83,11 @@ impl<B: DrbgBlockCipher> ZeroizeOnDrop for Drbg<B> {}
 impl<B: DrbgBlockCipher> Drbg<B> {
     pub(crate) const MAX_RESEED_LIMIT: u64 = 1_000_000;
 
+    /// SP 800-90A Table 3 max_number_of_bits_per_request: 2^19 bits for a
+    /// 128-bit block cipher, 2^13 bits for a 64-bit block cipher (HIGHT).
+    pub(crate) const MAX_BYTES_PER_REQUEST: usize =
+        if B::BLOCKLEN >= 16 { 1 << 16 } else { 1 << 10 };
+
     /// 0으로 초기화된 DRBG. PowerOn 자가시험 통과 후 첫 `reseed()`로 실 시드 주입 필요.
     pub(crate) fn new_zeroed() -> Self {
         Self {
@@ -267,6 +272,9 @@ impl<B: DrbgBlockCipher> Drbg<B> {
         }
         if self.state.reseed_counter > Self::MAX_RESEED_LIMIT {
             return Err("RESEED_REQUIRED");
+        }
+        if out_buffer.len() > Self::MAX_BYTES_PER_REQUEST {
+            return Err("GENERATE_REQUEST_TOO_LONG");
         }
 
         let seedlen = B::KEYLEN + B::BLOCKLEN;
