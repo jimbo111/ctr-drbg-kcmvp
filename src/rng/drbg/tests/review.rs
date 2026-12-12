@@ -114,3 +114,28 @@ fn no_df_rejects_inputs_longer_than_seedlen() {
     d.generate(&mut out, &[0x02; 48]).unwrap();
     d.reseed_with_entropy(&[0xCD; 48], &[0x03; 48]).unwrap();
 }
+
+#[test]
+fn df_mode_rejects_entropy_below_security_strength() {
+    // SP 800-90A 8.6.3: entropy_input must carry at least security_strength
+    // bits (KEYLEN bytes). AES-256: 32 bytes.
+    let mut d = T::new_zeroed();
+    assert_eq!(
+        d.instantiate_with_entropy(&[], &[0x22; 16], b"perso", true),
+        Err("DRBG_ENTROPY_TOO_SHORT")
+    );
+    assert_eq!(
+        d.instantiate_with_entropy(&[0x11; 31], &[0x22; 16], b"", true),
+        Err("DRBG_ENTROPY_TOO_SHORT")
+    );
+    assert_eq!(d.peek_reseed_counter_for_test(), 0);
+
+    let mut d = seeded();
+    let key = d.peek_key_for_test();
+    assert_eq!(d.reseed_with_entropy(&[], b"addl"), Err("DRBG_ENTROPY_TOO_SHORT"));
+    assert_eq!(d.reseed_with_entropy(&[0x33; 31], &[]), Err("DRBG_ENTROPY_TOO_SHORT"));
+    let mut out = [0u8; 16];
+    assert_eq!(d.generate_with_pr(&mut out, &[0x33; 31], &[]), Err("DRBG_ENTROPY_TOO_SHORT"));
+    assert_eq!(d.peek_key_for_test(), key);
+    d.reseed_with_entropy(&[0x33; 32], &[]).unwrap();
+}

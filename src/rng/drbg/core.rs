@@ -123,6 +123,10 @@ impl<B: DrbgBlockCipher> Drbg<B> {
         if !use_df && entropy_input.len() != seedlen {
             return Err("NO_DF_ENTROPY_LEN_MISMATCH");
         }
+        // SP 800-90A §8.6.3 — entropy_input ≥ security_strength (= KEYLEN bytes).
+        if use_df && entropy_input.len() < B::KEYLEN {
+            return Err("DRBG_ENTROPY_TOO_SHORT");
+        }
         if !use_df && personalization.len() > seedlen {
             return Err("NO_DF_PERSONALIZATION_TOO_LONG");
         }
@@ -171,6 +175,9 @@ impl<B: DrbgBlockCipher> Drbg<B> {
         let mut seed = vec![0u8; seedlen];
 
         if self.state.use_df {
+            if entropy_input.len() < B::KEYLEN {
+                return Err("DRBG_ENTROPY_TOO_SHORT");
+            }
             let mut sm: Vec<u8> = Vec::with_capacity(entropy_input.len() + addl.len());
             sm.extend_from_slice(entropy_input);
             sm.extend_from_slice(addl);
