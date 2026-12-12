@@ -304,9 +304,10 @@ impl<B: DrbgBlockCipher> Drbg<B> {
 
         let cipher = B::new(&self.state.key).expect("KEYLEN invariant");
 
+        // One block buffer for the whole request (was one heap allocation per block).
+        let mut new_block = vec![0u8; blocklen];
         for chunk in out_buffer.chunks_mut(blocklen) {
             increment_counter(&mut self.state.v);
-            let mut new_block = vec![0u8; blocklen];
             cipher.encrypt_block(&self.state.v, &mut new_block);
 
             // CRNGT: 직전 블록과 동일하면 하드웨어 결함으로 간주
@@ -322,8 +323,8 @@ impl<B: DrbgBlockCipher> Drbg<B> {
 
             self.previous_block.copy_from_slice(&new_block);
             chunk.copy_from_slice(&new_block[..chunk.len()]);
-            new_block.zeroize();
         }
+        new_block.zeroize();
 
         // step 6: Update(processed_addl) — addl 비어있으면 0^seedlen.
         self.ctr_drbg_update(&processed_addl);
